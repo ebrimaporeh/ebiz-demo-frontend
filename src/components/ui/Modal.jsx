@@ -1,0 +1,65 @@
+import { useEffect } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { X } from 'lucide-react'
+
+export default function Modal({
+  open,
+  onClose,
+  title,
+  description,
+  size = 'md',
+  children,
+}) {
+  const widths = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-lg', xl: 'max-w-xl', '2xl': 'max-w-2xl' }
+
+  useEffect(() => {
+    if (!open) return
+    const handler = (e) => e.key === 'Escape' && onClose?.()
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [open, onClose])
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <motion.div
+            key="backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            onClick={onClose}
+          />
+          <motion.div
+            key="modal"
+            initial={{ opacity: 0, scale: 0.95, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 8 }}
+            transition={{ duration: 0.15 }}
+            className={[
+              'relative z-10 w-full bg-surface border border-border rounded-xl shadow-xl',
+              widths[size] ?? widths.md,
+            ].join(' ')}
+          >
+            <div className="flex items-start justify-between p-5 border-b border-border">
+              <div>
+                <h2 className="text-sm font-semibold text-text">{title}</h2>
+                {description && (
+                  <p className="text-xs text-muted mt-0.5">{description}</p>
+                )}
+              </div>
+              <button
+                onClick={onClose}
+                className="ml-4 p-1 rounded hover:bg-surface2 text-muted hover:text-text transition-colors"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="p-5">{children}</div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
+  )
+}
