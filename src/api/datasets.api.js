@@ -23,9 +23,7 @@ export const datasetsApi = {
 
   uploadFile: (datasetId, formData) =>
     apiClient
-      .post(`/datasets/${datasetId}/files/`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
+      .post(`/datasets/${datasetId}/files/`, formData)
       .then((r) => r.data),
 
   deleteFile: (datasetId, fileId) =>
@@ -45,5 +43,16 @@ export const datasetsApi = {
   bulkIngestRows: (datasetId, rows) =>
     apiClient
       .post(`/datasets/${datasetId}/rows/`, { rows })
+      .then((r) => r.data),
+
+  // Ingestion jobs
+  submitIngestion: (datasetId, formData) =>
+    apiClient
+      .post(`/datasets/${datasetId}/ingest/`, formData)
+      .then((r) => r.data),
+
+  getIngestionJob: (datasetId, jobId) =>
+    apiClient
+      .get(`/datasets/${datasetId}/ingest/`, { params: { job_id: jobId } })
       .then((r) => r.data),
 }

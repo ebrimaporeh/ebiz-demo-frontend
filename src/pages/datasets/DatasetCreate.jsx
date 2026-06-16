@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { useCreateDataset } from '@/hooks/useDatasets'
 import { useSectors, useGeographies } from '@/hooks/useTaxonomy'
 import Input, { Textarea } from '@/components/ui/Input'
-import { NativeSelect } from '@/components/ui/Select'
-import Select from '@/components/ui/Select'
+import Select, { SelectSearch, DatePicker } from '@/components/ui/Select'
 import Button from '@/components/ui/Button'
 import { DATA_TYPES, FREQUENCIES } from '@/constants'
 
@@ -67,28 +66,50 @@ export default function DatasetCreateForm({ onSuccess }) {
       <Input label="Dataset name *" value={form.name} onChange={(e) => set('name', e.target.value)} required />
 
       <div className="grid grid-cols-2 gap-4">
-        <NativeSelect
+        <Select
           label="Data type *"
           options={DATA_TYPES}
           value={form.data_type}
-          onChange={(e) => set('data_type', e.target.value)}
-          required
+          onChange={(opt) => set('data_type', opt?.value ?? '')}
+          placeholder="Select type…"
         />
         <Input label="Source organisation *" value={form.source_org} onChange={(e) => set('source_org', e.target.value)} required />
       </div>
 
       <div className="grid grid-cols-2 gap-4">
         <Input label="Collector name" value={form.collector_name} onChange={(e) => set('collector_name', e.target.value)} />
-        <Input label="Collection date *" type="date" value={form.collection_date} onChange={(e) => set('collection_date', e.target.value)} required />
+        <DatePicker
+          label="Collection date *"
+          value={form.collection_date}
+          onChange={(v) => set('collection_date', v)}
+          isClearable
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <Input label="Reference period start" type="date" value={form.ref_period_start} onChange={(e) => set('ref_period_start', e.target.value)} />
-        <Input label="Reference period end" type="date" value={form.ref_period_end} onChange={(e) => set('ref_period_end', e.target.value)} />
+        <DatePicker
+          label="Reference period start"
+          value={form.ref_period_start}
+          onChange={(v) => set('ref_period_start', v)}
+          isClearable
+        />
+        <DatePicker
+          label="Reference period end"
+          value={form.ref_period_end}
+          onChange={(v) => set('ref_period_end', v)}
+          isClearable
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <NativeSelect label="Frequency" options={FREQUENCIES} value={form.frequency} onChange={(e) => set('frequency', e.target.value)} />
+        <Select
+          label="Frequency"
+          options={FREQUENCIES}
+          value={form.frequency}
+          onChange={(opt) => set('frequency', opt?.value ?? '')}
+          isClearable
+          placeholder="Select frequency…"
+        />
         <Input label="Unit" placeholder="e.g. GMD, %, persons" value={form.unit} onChange={(e) => set('unit', e.target.value)} />
       </div>
 
@@ -96,7 +117,7 @@ export default function DatasetCreateForm({ onSuccess }) {
       <Textarea label="Methodology" rows={2} value={form.methodology} onChange={(e) => set('methodology', e.target.value)} />
       <Textarea label="Notes" rows={1} value={form.notes} onChange={(e) => set('notes', e.target.value)} />
 
-      <Select
+      <SelectSearch
         label="Sector scope"
         isMulti
         options={sectorOptions}
@@ -104,7 +125,7 @@ export default function DatasetCreateForm({ onSuccess }) {
         onChange={(v) => set('sector_scope', v)}
         placeholder="Select sectors…"
       />
-      <Select
+      <SelectSearch
         label="Geography scope"
         isMulti
         options={geoOptions}

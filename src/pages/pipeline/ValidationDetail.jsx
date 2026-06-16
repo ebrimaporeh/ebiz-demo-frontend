@@ -1,24 +1,34 @@
-import { useParams, Link } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
+import { useParams } from '@tanstack/react-router'
+import { FlaskConical } from 'lucide-react'
 import { useValidationRun } from '@/hooks/usePipeline'
+import { useDatasetAnalysis } from '@/hooks/usePipeline'
 import Card, { CardHeader, CardTitle } from '@/components/ui/Card'
 import Badge from '@/components/ui/Badge'
+import Button from '@/components/ui/Button'
+import LayerBadge from '@/components/common/LayerBadge'
 import { PageSpinner } from '@/components/ui/Spinner'
 import QualityScore, { QualityBar } from '@/components/common/QualityScore'
 import { formatDateTime } from '@/utils/format'
+import { ROUTES } from '@/constants'
 
-const SEVERITY_VARIANT = {
-  info: 'info', warning: 'warning', error: 'danger', critical: 'danger',
-}
+import FindingsList from './components/FindingsList'
+import ColumnStatsTable from './components/ColumnStatsTable'
+import MissingDataChart from './components/MissingDataChart'
 
 export default function ValidationDetailPage() {
   const { id } = useParams({ strict: false })
   const { data: run, isLoading } = useValidationRun(id)
 
+  // Load analysis for the associated dataset (best-effort — may be empty if no data)
+  const datasetId = run?.dataset
+  const { data: analysis } = useDatasetAnalysis(datasetId)
+
   if (isLoading) return <PageSpinner />
   if (!run) return null
 
   const statusVariant = { passed: 'success', failed: 'danger', pending: 'warning' }[run.status] ?? 'default'
-  const findings = run.structured_findings ?? []
+  const findings      = run.structured_findings ?? []
 
   return (
     <div className="p-8 max-w-screen-xl space-y-6">
@@ -32,6 +42,7 @@ export default function ValidationDetailPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
+          <LayerBadge layer={run.dataset_layer} />
           <QualityScore score={run.quality_score} size="lg" />
           <Badge variant={statusVariant} size="sm">{run.status}</Badge>
         </div>
@@ -43,26 +54,38 @@ export default function ValidationDetailPage() {
           <Card>
             <CardHeader>
               <CardTitle>Findings ({findings.length})</CardTitle>
+              {run.dataset_layer === 'bronze' && (
+                <Link to={ROUTES.PIPELINE_VALIDATE(run.dataset)}>
+                  <Button size="xs" variant="secondary" leftIcon={<FlaskConical size={12} />}>
+                    Re-analyze
+                  </Button>
+                </Link>
+              )}
             </CardHeader>
-            {findings.length === 0 ? (
-              <p className="text-sm text-success py-2">No findings — dataset passed validation.</p>
-            ) : (
-              <div className="space-y-2">
-                {findings.map((f) => (
-                  <div key={f.id} className="p-3 bg-surface2 rounded-md border border-border">
-                    <div className="flex items-center gap-2 mb-1">
-                      <Badge variant={SEVERITY_VARIANT[f.severity] ?? 'default'} size="xs">
-                        {f.severity}
-                      </Badge>
-                      <code className="text-xs text-muted font-mono">{f.rule_code}</code>
-                      <span className="text-xs text-muted ml-auto">{f.affected_count} rows</span>
-                    </div>
-                    <p className="text-sm text-text">{f.description}</p>
-                  </div>
-                ))}
-              </div>
-            )}
+            <FindingsList
+              findings={findings}
+              emptyMessage="No findings — dataset passed validation cleanly."
+            />
           </Card>
+
+          {/* Column stats (from live analysis, if available) */}
+          {analysis?.has_data && analysis.columns.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Column Statistics</CardTitle>
+                <span className="text-xs text-muted">Live — current data</span>
+              </CardHeader>
+              <ColumnStatsTable columns={analysis.columns} />
+            </Card>
+          )}
+
+          {/* Missing data chart */}
+          {analysis?.has_data && analysis.columns.some((c) => c.missing_pct > 0) && (
+            <Card>
+              <CardHeader><CardTitle>Missing Data</CardTitle></CardHeader>
+              <MissingDataChart columns={analysis.columns} height={200} />
+            </Card>
+          )}
 
           {/* Notes */}
           {run.notes && (
@@ -86,13 +109,14 @@ export default function ValidationDetailPage() {
             <CardHeader><CardTitle>Summary</CardTitle></CardHeader>
             <dl className="space-y-2 text-xs">
               {[
-                ['Status', <Badge variant={statusVariant} size="xs">{run.status}</Badge>],
-                ['Type', run.validation_type],
-                ['Run by', run.run_by_name],
-                ['Date', formatDateTime(run.run_at)],
+                ['Status',   <Badge variant={statusVariant} size="xs">{run.status}</Badge>],
+                ['Layer',    <LayerBadge layer={run.dataset_layer} size="xs" />],
+                ['Type',     run.validation_type],
+                ['Run by',   run.run_by_name],
+                ['Date',     formatDateTime(run.run_at)],
                 ['Findings', findings.length],
                 ['Critical', findings.filter((f) => f.severity === 'critical').length],
-                ['Errors', findings.filter((f) => f.severity === 'error').length],
+                ['Errors',   findings.filter((f) => f.severity === 'error').length],
                 ['Warnings', findings.filter((f) => f.severity === 'warning').length],
               ].map(([k, v]) => (
                 <div key={k} className="flex items-center justify-between">
@@ -102,6 +126,24 @@ export default function ValidationDetailPage() {
               ))}
             </dl>
           </Card>
+
+          {analysis?.has_data && (
+            <Card>
+              <CardHeader><CardTitle>Dataset</CardTitle></CardHeader>
+              <dl className="space-y-2 text-xs">
+                {[
+                  ['Rows',    analysis.row_count.toLocaleString()],
+                  ['Columns', analysis.column_count],
+                  ['Est. Score', `${analysis.suggested_quality_score}/100`],
+                ].map(([k, v]) => (
+                  <div key={k} className="flex items-center justify-between">
+                    <dt className="text-muted">{k}</dt>
+                    <dd className="text-text font-medium">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+          )}
         </div>
       </div>
     </div>

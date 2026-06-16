@@ -8,7 +8,7 @@ import Card, { CardHeader, CardTitle } from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
 import Sheet from '@/components/ui/Sheet'
 import Input from '@/components/ui/Input'
-import { NativeSelect } from '@/components/ui/Select'
+import Select from '@/components/ui/Select'
 import Badge from '@/components/ui/Badge'
 import { PageSpinner } from '@/components/ui/Spinner'
 import EmptyState from '@/components/ui/EmptyState'
@@ -188,7 +188,7 @@ export default function TaxonomyPage() {
             onChange={(e) => setGeoForm((f) => ({ ...f, name: e.target.value }))}
             required
           />
-          <NativeSelect
+          <Select
             label="Level"
             options={[
               { value: 'country',    label: 'Country' },
@@ -197,7 +197,7 @@ export default function TaxonomyPage() {
               { value: 'settlement', label: 'Settlement' },
             ]}
             value={geoForm.level}
-            onChange={(e) => setGeoForm((f) => ({ ...f, level: e.target.value }))}
+            onChange={(opt) => setGeoForm((f) => ({ ...f, level: opt?.value ?? '' }))}
           />
           <Button type="submit" loading={createGeo.isPending}>Create Geography</Button>
         </form>

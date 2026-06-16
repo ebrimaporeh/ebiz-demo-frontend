@@ -11,6 +11,7 @@ export const ROUTES = {
 
   DATASETS:           '/datasets',
   DATASET_NEW:        '/datasets/new',
+  INGEST:             '/ingest',
   DATASET_DETAIL:     (id) => `/datasets/${id}`,
   DATASET_ROWS:       (id) => `/datasets/${id}/rows`,
   DATASET_FILES:      (id) => `/datasets/${id}/files`,
@@ -18,6 +19,7 @@ export const ROUTES = {
   PIPELINE:           '/pipeline',
   PIPELINE_RUNS:      '/pipeline/runs',
   PIPELINE_RUN:       (id) => `/pipeline/runs/${id}`,
+  PIPELINE_VALIDATE:  (id) => `/pipeline/validate/${id}`,
   PIPELINE_PROMOS:    '/pipeline/promotions',
   PIPELINE_PROMO:     (id) => `/pipeline/promotions/${id}`,
 
@@ -154,6 +156,20 @@ export const ACCESS_TIERS = [
   { value: 'enterprise',  label: 'Enterprise' },
 ]
 
+export const ACCESS_PLAN_KINDS = [
+  { value: 'free',         label: 'Free Download',      color: 'success' },
+  { value: 'one_time',     label: 'One-time Purchase',  color: 'info' },
+  { value: 'subscription', label: 'Subscription',       color: 'accent' },
+  { value: 'api',          label: 'API Access',         color: 'warning' },
+]
+
+export const GRANT_STATUSES = [
+  { value: 'pending',   label: 'Pending' },
+  { value: 'active',    label: 'Active' },
+  { value: 'expired',   label: 'Expired' },
+  { value: 'cancelled', label: 'Cancelled' },
+]
+
 // ── Audit actions ──────────────────────────────────────────────────────────────
 
 export const AUDIT_ACTIONS = [
@@ -183,11 +199,16 @@ export const QK = {
   DATASETS:         (f) => ['datasets', 'list', f],
   DATASET:          (id) => ['datasets', 'detail', id],
   DATASET_FILES:    (id) => ['datasets', 'files', id],
-  DATASET_ROWS:     (id, p) => ['datasets', 'rows', id, p],
+  DATASET_ROWS:     (id, p, ps) => ['datasets', 'rows', id, p, ps],
   DATASET_COLS:     (id) => ['datasets', 'columns', id],
-  RUNS:             (f) => ['pipeline', 'runs', f],
-  RUN:              (id) => ['pipeline', 'run', id],
-  PROMOTIONS:       (f) => ['pipeline', 'promotions', f],
+  PIPELINE_QUEUE:         ()   => ['pipeline', 'queue'],
+  PIPELINE_BRONZE_QUEUE:  ()   => ['pipeline', 'queue', 'bronze'],
+  PIPELINE_SILVER_QUEUE:  ()   => ['pipeline', 'queue', 'silver'],
+  ANALYSIS:               (id) => ['pipeline', 'analysis', id],
+  RUNS:                   (f)  => ['pipeline', 'runs', f],
+  RUN:                    (id) => ['pipeline', 'run', id],
+  VALIDATION_JOB:         (id) => ['pipeline', 'validation-job', id],
+  PROMOTIONS:       (f)  => ['pipeline', 'promotions', f],
   PROMOTION:        (id) => ['pipeline', 'promotion', id],
   QUALITY_SUMMARY:  (id) => ['pipeline', 'quality-summary', id],
   AUDIT:            (f) => ['audit', 'list', f],
@@ -203,6 +224,9 @@ export const QK = {
   CATALOG:          (f) => ['catalog', 'list', f],
   CATALOG_ENTRY:    (id) => ['catalog', 'detail', id],
   CATALOG_VERSIONS: (id) => ['catalog', 'versions', id],
+  CATALOG_PREVIEW:  (id) => ['catalog', 'preview', id],
+  CATALOG_PLANS:    (id) => ['catalog', 'plans', id],
+  MY_GRANTS:        () => ['catalog', 'my-grants'],
 }
 
 // ── Storage keys ───────────────────────────────────────────────────────────────

@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/useAuth'
 import Card, { CardHeader, CardTitle } from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
 import Badge from '@/components/ui/Badge'
-import { NativeSelect } from '@/components/ui/Select'
+import Select from '@/components/ui/Select'
 import { PageSpinner } from '@/components/ui/Spinner'
 import UserAvatar from '@/components/common/UserAvatar'
 import AuditFeed from '@/components/common/AuditFeed'
@@ -31,8 +31,8 @@ export default function UserDetailPage() {
 
   const isSelf = me?.id === userDetail.id
 
-  async function handleRoleChange(e) {
-    const newRole = e.target.value
+  async function handleRoleChange(opt) {
+    const newRole = opt?.value ?? ''
     setRole(newRole)
     await update.mutateAsync({ id, data: { role: newRole } })
     setSaved(true)
@@ -105,7 +105,7 @@ export default function UserDetailPage() {
           </CardHeader>
           <div className="space-y-4">
             {!isSelf && (
-              <NativeSelect
+              <Select
                 label="Platform role"
                 options={ALL_ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
                 value={role || userDetail.role}

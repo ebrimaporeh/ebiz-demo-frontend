@@ -1,40 +1,43 @@
 import { useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { Plus } from 'lucide-react'
-import { useValidationRuns, useCreateValidationRun } from '@/hooks/usePipeline'
-import { useDatasets } from '@/hooks/useDatasets'
+import { FlaskConical } from 'lucide-react'
+import { useValidationRuns } from '@/hooks/usePipeline'
+import { usePipelineQueue } from '@/hooks/usePipeline'
 import { useAuth } from '@/hooks/useAuth'
-import Card from '@/components/ui/Card'
+import Card, { CardHeader, CardTitle } from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
 import Badge from '@/components/ui/Badge'
 import { Table, Thead, Th, Tbody, Tr, Td } from '@/components/ui/Table'
-import { NativeSelect } from '@/components/ui/Select'
+import Select from '@/components/ui/Select'
 import Pagination from '@/components/ui/Pagination'
 import { PageSpinner } from '@/components/ui/Spinner'
 import EmptyState from '@/components/ui/EmptyState'
-import Sheet from '@/components/ui/Sheet'
-import Input from '@/components/ui/Input'
-import Select from '@/components/ui/Select'
-import { PERMS, VALIDATION_STATUSES } from '@/constants'
-import { formatDateTime } from '@/utils/format'
+import { PERMS, VALIDATION_STATUSES, ROUTES } from '@/constants'
+import { formatDateTime, formatRelative } from '@/utils/format'
 import { QualityBar } from '@/components/common/QualityScore'
+
+const TYPE_LABELS = {
+  time_series: 'Time Series', cross_sectional: 'Cross-Sectional',
+  panel: 'Panel', administrative: 'Administrative',
+  survey: 'Survey', geospatial: 'Geospatial',
+}
 
 export default function ValidationRunsPage() {
   const { hasPermission } = useAuth()
-  const navigate = useNavigate()
+  const navigate          = useNavigate()
   const [statusFilter, setStatusFilter] = useState('')
   const [page, setPage] = useState(1)
-  const [createOpen, setCreateOpen] = useState(false)
 
   const { data, isLoading } = useValidationRuns({
     page,
     ...(statusFilter && { status: statusFilter }),
   })
-  const runs = data?.results ?? []
+  const { data: queue } = usePipelineQueue()
 
-  const statusVariants = {
-    passed: 'success', failed: 'danger', pending: 'warning',
-  }
+  const runs          = data?.results ?? []
+  const bronzeBacklog = queue?.bronze_awaiting_validation ?? []
+
+  const statusVariants = { passed: 'success', failed: 'danger', pending: 'warning' }
 
   return (
     <div className="p-8 max-w-screen-xl space-y-6">
@@ -44,23 +47,58 @@ export default function ValidationRunsPage() {
           <h1 className="font-heading text-2xl text-text">Validation Runs</h1>
           <p className="text-sm text-muted">{data?.count ?? 0} total</p>
         </div>
-        {hasPermission(PERMS.VALIDATE_SILVER) && (
-          <Button size="sm" leftIcon={<Plus size={14} />} onClick={() => setCreateOpen(true)}>
-            New Run
-          </Button>
-        )}
       </div>
 
+      {/* Bronze backlog — compact version */}
+      {hasPermission(PERMS.VALIDATE_SILVER) && bronzeBacklog.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <FlaskConical size={14} className="text-warning" />
+              <CardTitle>Awaiting Validation</CardTitle>
+              <Badge variant="warning" size="xs">{bronzeBacklog.length}</Badge>
+            </div>
+          </CardHeader>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {bronzeBacklog.slice(0, 6).map((d) => (
+              <Link
+                key={d.id}
+                to={ROUTES.PIPELINE_VALIDATE(d.id)}
+                className="flex items-center justify-between p-3 rounded-md bg-surface2 border border-border hover:border-accent/40 transition-colors group"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium text-text truncate group-hover:text-accent transition-colors">
+                    {d.name}
+                  </p>
+                  <p className="text-[10px] text-muted mt-0.5">
+                    {TYPE_LABELS[d.data_type] ?? d.data_type} · {formatRelative(d.submitted_at)}
+                  </p>
+                </div>
+                <FlaskConical size={12} className="text-muted group-hover:text-accent ml-2 shrink-0" />
+              </Link>
+            ))}
+          </div>
+          {bronzeBacklog.length > 6 && (
+            <p className="text-xs text-muted mt-2">
+              + {bronzeBacklog.length - 6} more — see <Link to={ROUTES.PIPELINE} className="text-accent hover:underline">Pipeline Overview</Link>
+            </p>
+          )}
+        </Card>
+      )}
+
+      {/* Filters */}
       <div className="flex items-center gap-3">
-        <NativeSelect
+        <Select
           options={VALIDATION_STATUSES}
           placeholder="All statuses"
           value={statusFilter}
-          onChange={(e) => { setStatusFilter(e.target.value); setPage(1) }}
-          className="w-44"
+          onChange={(opt) => { setStatusFilter(opt?.value ?? ''); setPage(1) }}
+          isClearable
+          wrapperClassName="w-44"
         />
       </div>
 
+      {/* Runs table */}
       {isLoading ? (
         <PageSpinner />
       ) : runs.length === 0 ? (
@@ -94,79 +132,6 @@ export default function ValidationRunsPage() {
           <Pagination page={page} total={data?.count ?? 0} onChange={setPage} />
         </>
       )}
-
-      <Sheet open={createOpen} onClose={() => setCreateOpen(false)} title="New Validation Run" width="max-w-xl">
-        <CreateRunForm onSuccess={(id) => { setCreateOpen(false); navigate({ to: `/pipeline/runs/${id}` }) }} />
-      </Sheet>
     </div>
-  )
-}
-
-function CreateRunForm({ onSuccess }) {
-  const create = useCreateValidationRun()
-  const { data: datasets } = useDatasets({ page_size: 100 })
-  const [datasetId, setDatasetId] = useState('')
-  const [type, setType] = useState('manual')
-  const [notes, setNotes] = useState('')
-  const [findings, setFindings] = useState('[]')
-  const [error, setError] = useState('')
-
-  const datasetOptions = (datasets?.results ?? []).map((d) => ({
-    value: d.id, label: `[${d.layer.toUpperCase()}] ${d.name}`,
-  }))
-
-  async function handleSubmit(e) {
-    e.preventDefault()
-    setError('')
-    try {
-      let parsedFindings = []
-      try { parsedFindings = JSON.parse(findings) } catch { setError('Invalid JSON in findings.'); return }
-      const result = await create.mutateAsync({
-        dataset_id: datasetId,
-        validation_type: type,
-        notes,
-        findings: parsedFindings,
-        row_results: [],
-      })
-      onSuccess?.(result.id)
-    } catch (err) {
-      setError(err?.response?.data?.detail || 'Failed to create validation run.')
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {error && (
-        <div className="bg-danger/10 border border-danger/20 rounded-md px-3 py-2 text-xs text-danger">{error}</div>
-      )}
-      <Select
-        label="Dataset *"
-        options={datasetOptions}
-        value={datasetOptions.find((o) => o.value === datasetId) ?? null}
-        onChange={(o) => setDatasetId(o?.value ?? '')}
-        placeholder="Select a dataset…"
-      />
-      <NativeSelect
-        label="Validation type"
-        options={[{ value: 'manual', label: 'Manual' }, { value: 'ai', label: 'AI-Assisted' }]}
-        value={type}
-        onChange={(e) => setType(e.target.value)}
-      />
-      <div>
-        <label className="text-xs font-medium text-muted uppercase tracking-wide block mb-1">
-          Findings (JSON array)
-        </label>
-        <textarea
-          className="w-full h-28 rounded-md border border-border bg-surface text-text text-xs px-3 py-2 font-mono resize-none focus:outline-none focus:border-border2"
-          value={findings}
-          onChange={(e) => setFindings(e.target.value)}
-          placeholder='[{"severity":"warning","rule_code":"R001","description":"...","affected_rows":[],"affected_count":0}]'
-        />
-      </div>
-      <Input label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional notes…" />
-      <Button type="submit" loading={create.isPending} disabled={!datasetId}>
-        Submit Run
-      </Button>
-    </form>
   )
 }

@@ -103,10 +103,10 @@ export function useAddColumn() {
 }
 
 // Rows
-export function useDatasetRows(datasetId, page = 1) {
+export function useDatasetRows(datasetId, page = 1, pageSize) {
   return useQuery({
-    queryKey: QK.DATASET_ROWS(datasetId, page),
-    queryFn: () => datasetsApi.listRows(datasetId, { page }),
+    queryKey: QK.DATASET_ROWS(datasetId, page, pageSize),
+    queryFn: () => datasetsApi.listRows(datasetId, { page, ...(pageSize && { page_size: pageSize }) }),
     enabled: !!datasetId,
   })
 }
@@ -118,5 +118,25 @@ export function useBulkIngestRows() {
       datasetsApi.bulkIngestRows(datasetId, rows),
     onSuccess: (_, { datasetId }) =>
       qc.invalidateQueries({ queryKey: ['datasets', 'rows', datasetId] }),
+  })
+}
+
+// Ingestion jobs
+export function useSubmitIngestion() {
+  return useMutation({
+    mutationFn: ({ datasetId, formData }) => datasetsApi.submitIngestion(datasetId, formData),
+  })
+}
+
+export function useIngestionJob(datasetId, jobId) {
+  return useQuery({
+    queryKey: ['ingestionJob', jobId],
+    queryFn: () => datasetsApi.getIngestionJob(datasetId, jobId),
+    enabled: !!jobId,
+    // TanStack Query v5: refetchInterval receives the Query object, not the data.
+    refetchInterval: (query) => {
+      const s = query.state.data?.status
+      return s === 'pending' || s === 'processing' ? 3000 : false
+    },
   })
 }

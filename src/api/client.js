@@ -15,6 +15,11 @@ apiClient.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
+  // axios 1.7 does not auto-remove Content-Type for FormData; delete it so the
+  // browser's XHR sets multipart/form-data with the correct boundary.
+  if (config.data instanceof FormData) {
+    config.headers.delete('Content-Type')
+  }
   return config
 })
 
@@ -61,9 +66,9 @@ apiClient.interceptors.response.use(
 
     const refresh = localStorage.getItem(STORAGE.REFRESH_TOKEN)
     if (!refresh) {
+      // No refresh token means the user was never logged in — don't redirect,
+      // just let the caller handle the 401 (public pages stay accessible).
       isRefreshing = false
-      clearTokens()
-      window.location.href = '/login'
       return Promise.reject(error)
     }
 

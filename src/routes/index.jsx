@@ -9,10 +9,12 @@ import { PERMS, ROLES } from '@/constants'
 
 import AppLayout from '@/layouts/AppLayout'
 import PublicLayout from '@/layouts/PublicLayout'
+import CatalogLayout from '@/layouts/CatalogLayout'
 
 import LoginPage from '@/pages/Login'
 import RegisterPage from '@/pages/Register'
 import UnauthorizedPage from '@/pages/Unauthorized'
+import VisionPage from '@/pages/Vision'
 import NotFoundPage from '@/pages/NotFound'
 
 import DashboardPage from '@/pages/Dashboard'
@@ -26,6 +28,7 @@ import DatasetRowsPage from '@/pages/datasets/DatasetRows'
 import PipelinePage from '@/pages/pipeline/PipelineOverview'
 import ValidationRunsPage from '@/pages/pipeline/ValidationRuns'
 import ValidationDetailPage from '@/pages/pipeline/ValidationDetail'
+import ValidateDatasetPage from '@/pages/pipeline/ValidateDatasetPage'
 import PromotionsPage from '@/pages/pipeline/Promotions'
 import PromotionDetailPage from '@/pages/pipeline/PromotionDetail'
 
@@ -38,6 +41,7 @@ import TaxonomyPage from '@/pages/taxonomy/TaxonomyManager'
 
 import UserListPage from '@/pages/admin/UserList'
 import UserDetailPage from '@/pages/admin/UserDetail'
+import IngestPage from '@/pages/ingest/IngestPage'
 
 // ── Root ───────────────────────────────────────────────────────────────────────
 
@@ -66,12 +70,26 @@ const registerRoute = createRoute({
   component: RegisterPage,
 })
 
+const visionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/vision',
+  component: VisionPage,
+})
+
 // ── Standalone pages ───────────────────────────────────────────────────────────
 
 const unauthorizedRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/unauthorized',
   component: UnauthorizedPage,
+})
+
+// ── Catalog shell (no auth required — public-facing) ──────────────────────────
+
+const browseRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: 'browse',
+  component: CatalogLayout,
 })
 
 // ── App shell (requires auth) ──────────────────────────────────────────────────
@@ -113,6 +131,16 @@ const changePasswordRoute = createRoute({
 })
 
 // ── Datasets ───────────────────────────────────────────────────────────────────
+
+const ingestRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/ingest',
+  component: IngestPage,
+  beforeLoad: ({ context }) => {
+    if (!context.auth.hasPermission(PERMS.INGEST_BRONZE))
+      throw redirect({ to: '/unauthorized' })
+  },
+})
 
 const datasetsRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -168,6 +196,16 @@ const runDetailRoute = createRoute({
   },
 })
 
+const validateDatasetRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/pipeline/validate/$id',
+  component: ValidateDatasetPage,
+  beforeLoad: ({ context }) => {
+    if (!context.auth.hasPermission(PERMS.VALIDATE_SILVER))
+      throw redirect({ to: '/unauthorized' })
+  },
+})
+
 const promotionsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/pipeline/promotions',
@@ -190,16 +228,16 @@ const promotionDetailRoute = createRoute({
   },
 })
 
-// ── Catalog ────────────────────────────────────────────────────────────────────
+// ── Catalog (public — no auth required) ───────────────────────────────────────
 
 const catalogRoute = createRoute({
-  getParentRoute: () => appRoute,
+  getParentRoute: () => browseRoute,
   path: '/catalog',
   component: CatalogBrowsePage,
 })
 
 const catalogDetailRoute = createRoute({
-  getParentRoute: () => appRoute,
+  getParentRoute: () => browseRoute,
   path: '/catalog/$id',
   component: CatalogDetailPage,
 })
@@ -253,23 +291,25 @@ const adminUserDetailRoute = createRoute({
 // ── Router ─────────────────────────────────────────────────────────────────────
 
 const routeTree = rootRoute.addChildren([
+  visionRoute,
   publicRoute.addChildren([loginRoute, registerRoute]),
   unauthorizedRoute,
+  browseRoute.addChildren([catalogRoute, catalogDetailRoute]),
   appRoute.addChildren([
     indexRoute,
     dashboardRoute,
     profileRoute,
     changePasswordRoute,
+    ingestRoute,
     datasetsRoute,
     datasetDetailRoute,
     datasetRowsRoute,
     pipelineRoute,
     runsRoute,
     runDetailRoute,
+    validateDatasetRoute,
     promotionsRoute,
     promotionDetailRoute,
-    catalogRoute,
-    catalogDetailRoute,
     auditRoute,
     taxonomyRoute,
     adminUsersRoute,

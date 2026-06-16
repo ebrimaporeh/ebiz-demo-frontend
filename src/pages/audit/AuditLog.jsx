@@ -5,7 +5,7 @@ import { useAuditList, useAuditStats } from '@/hooks/useAudit'
 import Card, { CardHeader, CardTitle } from '@/components/ui/Card'
 import { Table, Thead, Th, Tbody, Tr, Td } from '@/components/ui/Table'
 import Input from '@/components/ui/Input'
-import { NativeSelect } from '@/components/ui/Select'
+import Select from '@/components/ui/Select'
 import Button from '@/components/ui/Button'
 import Badge from '@/components/ui/Badge'
 import Pagination from '@/components/ui/Pagination'
@@ -102,21 +102,23 @@ export default function AuditLogPage() {
           leftIcon={<Search size={14} />}
           className="w-56"
         />
-        <NativeSelect
+        <Select
           options={AUDIT_ACTIONS}
           placeholder="All actions"
           value={action}
-          onChange={(e) => { setAction(e.target.value); setPage(1) }}
-          className="w-48"
+          onChange={(opt) => { setAction(opt?.value ?? ''); setPage(1) }}
+          isClearable
+          wrapperClassName="w-48"
         />
-        <NativeSelect
+        <Select
           options={ALL_ROLES.map((r) => ({ value: r, label: r }))}
           placeholder="All roles"
           value={actorRole}
-          onChange={(e) => { setActorRole(e.target.value); setPage(1) }}
-          className="w-36"
+          onChange={(opt) => { setActorRole(opt?.value ?? ''); setPage(1) }}
+          isClearable
+          wrapperClassName="w-36"
         />
-        <NativeSelect
+        <Select
           options={[
             { value: 'bronze', label: 'Bronze' },
             { value: 'silver', label: 'Silver' },
@@ -124,8 +126,9 @@ export default function AuditLogPage() {
           ]}
           placeholder="All layers"
           value={layer}
-          onChange={(e) => { setLayer(e.target.value); setPage(1) }}
-          className="w-32"
+          onChange={(opt) => { setLayer(opt?.value ?? ''); setPage(1) }}
+          isClearable
+          wrapperClassName="w-32"
         />
         <Input type="datetime-local" value={since} onChange={(e) => { setSince(e.target.value); setPage(1) }} className="w-48" />
         <Input type="datetime-local" value={until} onChange={(e) => { setUntil(e.target.value); setPage(1) }} className="w-48" />

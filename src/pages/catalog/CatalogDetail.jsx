@@ -1,262 +1,225 @@
-import { useState } from 'react'
-import { useParams, Link } from '@tanstack/react-router'
-import { Download, Send, Globe, Archive, Edit } from 'lucide-react'
-import {
-  useCatalogEntry, useCatalogVersions, useDownloadCatalog,
-  useSubmitCatalogForReview, usePublishCatalog, useArchiveCatalog, useUpdateCatalog,
-} from '@/hooks/useCatalog'
+import { useParams, Link, useNavigate } from '@tanstack/react-router'
+import { Download, Globe, Database, ArrowLeft, ExternalLink } from 'lucide-react'
+import { useDataset, useDatasetFiles } from '@/hooks/useDatasets'
 import { useAuth } from '@/hooks/useAuth'
 import Card, { CardHeader, CardTitle } from '@/components/ui/Card'
 import Badge from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
-import Sheet from '@/components/ui/Sheet'
-import Modal from '@/components/ui/Modal'
-import Input, { Textarea } from '@/components/ui/Input'
-import { NativeSelect } from '@/components/ui/Select'
+import LayerBadge from '@/components/common/LayerBadge'
+import QualityScore, { QualityBar } from '@/components/common/QualityScore'
 import { PageSpinner } from '@/components/ui/Spinner'
-import QualityScore from '@/components/common/QualityScore'
-import { PERMS, ACCESS_TIERS, CATALOG_STATUSES } from '@/constants'
+import { ROUTES } from '@/constants'
 import { formatDate, formatDateTime } from '@/utils/format'
 
-const STATUS_VARIANT = {
-  draft: 'default', in_review: 'warning', published: 'success', archived: 'info',
+const ACCESS_TIER_LABELS = {
+  public_free: 'Public Free',
+  researcher:  'Researcher',
+  api:         'API',
+  enterprise:  'Enterprise',
+}
+
+const ACCESS_TIER_VARIANTS = {
+  public_free: 'success',
+  researcher:  'info',
+  api:         'warning',
+  enterprise:  'accent',
+}
+
+function Sk({ className }) {
+  return <div className={`animate-pulse rounded bg-border ${className}`} />
 }
 
 export default function CatalogDetailPage() {
   const { id } = useParams({ strict: false })
-  const { hasPermission } = useAuth()
-  const canPublish = hasPermission(PERMS.PUBLISH_DATASET)
-
-  const { data: entry, isLoading } = useCatalogEntry(id)
-  const { data: versions } = useCatalogVersions(id)
-  const download    = useDownloadCatalog()
-  const submit      = useSubmitCatalogForReview()
-  const publish     = usePublishCatalog()
-  const archiveCmd  = useArchiveCatalog()
-  const update      = useUpdateCatalog()
-
-  const [editOpen,    setEditOpen]    = useState(false)
-  const [publishOpen, setPublishOpen] = useState(false)
-  const [publishForm, setPublishForm] = useState({ version: '', version_notes: '' })
+  const navigate = useNavigate()
+  const { data: dataset, isLoading } = useDataset(id)
+  const { data: files, isLoading: filesLoading } = useDatasetFiles(id)
 
   if (isLoading) return <PageSpinner />
-  if (!entry) return null
+  if (!dataset) return null
 
-  const isPublished  = entry.status === 'published'
-  const isDraft      = entry.status === 'draft'
-  const isInReview   = entry.status === 'in_review'
+  const tiers   = Array.isArray(dataset.access_tier) ? dataset.access_tier : (dataset.access_tier ? [dataset.access_tier] : [])
+  const sectors = dataset.sector_scope   ?? []
+  const geos        = dataset.geography_scope ?? []
+  const downloadableFiles = (files ?? []).filter((f) => f.kind !== 'raw')
 
   return (
-    <div className="p-8 max-w-screen-xl space-y-6">
-      <Link to="/catalog" className="text-xs text-muted hover:text-text mb-2 inline-block">← Catalog</Link>
+    <div className="max-w-screen-lg mx-auto px-6 py-8 space-y-6">
+      <Link to="/catalog" className="inline-flex items-center gap-1 text-xs text-muted hover:text-text">
+        <ArrowLeft size={12} /> Data Catalog
+      </Link>
 
-      <div className="flex items-start justify-between">
-        <div>
-          <div className="flex items-center gap-3 mb-1">
-            <Badge variant={STATUS_VARIANT[entry.status] ?? 'default'} size="sm">
-              {entry.status?.replace('_', ' ')}
-            </Badge>
-            <span className="text-xs text-muted">v{entry.version}</span>
+      {/* Header */}
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 flex-wrap mb-2">
+            <LayerBadge layer="gold" />
+            {tiers.map((t) => (
+              <Badge key={t} variant={ACCESS_TIER_VARIANTS[t] ?? 'default'}>
+                {ACCESS_TIER_LABELS[t] ?? t}
+              </Badge>
+            ))}
           </div>
-          <h1 className="font-heading text-2xl text-text">{entry.title}</h1>
-          <p className="text-sm text-muted mt-0.5">
-            {ACCESS_TIERS.find((t) => t.value === entry.access_tier)?.label ?? entry.access_tier}
-            {' · '}{entry.download_count} downloads
-          </p>
+          <h1 className="font-heading text-2xl text-text">{dataset.name}</h1>
+          <p className="text-sm text-muted mt-1">{dataset.source_org}</p>
         </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {isPublished && (
-            <Button
-              size="sm"
-              leftIcon={<Download size={14} />}
-              loading={download.isPending}
-              onClick={() => download.mutate(id)}
-            >
-              Download
-            </Button>
-          )}
-          {canPublish && isDraft && (
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<Send size={14} />}
-              loading={submit.isPending}
-              onClick={() => submit.mutate(id)}
-            >
-              Submit for Review
-            </Button>
-          )}
-          {canPublish && isInReview && (
-            <Button
-              size="sm"
-              leftIcon={<Globe size={14} />}
-              onClick={() => setPublishOpen(true)}
-            >
-              Publish
-            </Button>
-          )}
-          {canPublish && (isDraft || isInReview) && (
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<Edit size={14} />}
-              onClick={() => setEditOpen(true)}
-            >
-              Edit
-            </Button>
-          )}
-          {canPublish && (isPublished || isInReview) && (
-            <Button
-              variant="danger"
-              size="sm"
-              leftIcon={<Archive size={14} />}
-              loading={archiveCmd.isPending}
-              onClick={() => archiveCmd.mutate(id)}
-            >
-              Archive
-            </Button>
-          )}
+        <div className="shrink-0 flex items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={<ExternalLink size={13} />}
+            onClick={() => navigate({ to: ROUTES.DATASET_DETAIL(dataset.id) })}
+          >
+            Full Details
+          </Button>
         </div>
       </div>
 
       <div className="grid grid-cols-3 gap-6">
-        <div className="col-span-2 space-y-5">
-          {entry.description && (
-            <Card>
-              <CardHeader><CardTitle>Description</CardTitle></CardHeader>
-              <p className="text-sm text-text leading-relaxed">{entry.description}</p>
-            </Card>
-          )}
-          {entry.methodology && (
-            <Card>
-              <CardHeader><CardTitle>Methodology</CardTitle></CardHeader>
-              <p className="text-sm text-text leading-relaxed">{entry.methodology}</p>
-            </Card>
-          )}
-          {entry.records?.length > 0 && (
-            <Card>
-              <CardHeader><CardTitle>Attached Datasets ({entry.records.length})</CardTitle></CardHeader>
-              <div className="space-y-2">
-                {entry.records.map((r) => (
-                  <Link key={r.id} to={`/datasets/${r.id}`}
-                    className="flex items-center justify-between p-3 bg-surface2 rounded-md hover:bg-border transition-colors"
-                  >
-                    <span className="text-sm font-medium text-text">{r.name}</span>
-                    <span className="text-xs text-muted">[GOLD]</span>
-                  </Link>
-                ))}
+        {/* Main content */}
+        <div className="col-span-2 space-y-6">
+          {/* Quality bar */}
+          <Card>
+            <div className="flex items-center gap-4">
+              <QualityScore score={dataset.quality_score} size="lg" />
+              <div className="flex-1">
+                <p className="text-xs text-muted mb-1">Quality score</p>
+                <QualityBar score={dataset.quality_score} />
               </div>
+            </div>
+          </Card>
+
+          {/* Description */}
+          {dataset.description && (
+            <Card>
+              <CardHeader><CardTitle>About this dataset</CardTitle></CardHeader>
+              <p className="text-sm text-text leading-relaxed">{dataset.description}</p>
+              {dataset.methodology && (
+                <div className="mt-4 pt-4 border-t border-border">
+                  <p className="text-xs text-muted uppercase tracking-wide mb-2">Methodology</p>
+                  <p className="text-sm text-text leading-relaxed">{dataset.methodology}</p>
+                </div>
+              )}
             </Card>
           )}
 
-          {versions?.length > 0 && (
+          {/* Schema */}
+          {dataset.columns?.length > 0 && (
             <Card>
-              <CardHeader><CardTitle>Version History</CardTitle></CardHeader>
-              <div className="space-y-2">
-                {(Array.isArray(versions) ? versions : versions?.results ?? []).map((v) => (
-                  <div key={v.id} className="flex items-center justify-between p-2 border-b border-border last:border-0">
+              <CardHeader>
+                <CardTitle>Schema</CardTitle>
+                <span className="text-xs text-muted">{dataset.columns.length} columns</span>
+              </CardHeader>
+              <div className="space-y-1">
+                {dataset.columns.map((col) => (
+                  <div key={col.id} className="flex items-center justify-between py-1.5 border-b border-border/40 last:border-0">
                     <div>
-                      <span className="text-xs font-mono text-accent">v{v.version}</span>
-                      {v.notes && <span className="text-xs text-muted ml-2">{v.notes}</span>}
+                      <span className="text-xs font-mono text-accent">{col.key}</span>
+                      {col.label !== col.key && (
+                        <span className="ml-2 text-xs text-text">{col.label}</span>
+                      )}
                     </div>
-                    <span className="text-xs text-muted">{formatDate(v.date)}</span>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="default" size="xs">{col.data_type}</Badge>
+                      {col.required && <Badge variant="warning" size="xs">required</Badge>}
+                    </div>
                   </div>
                 ))}
               </div>
             </Card>
           )}
+
+          {/* Files */}
+          {!filesLoading && downloadableFiles.length > 0 && (
+            <Card>
+              <CardHeader><CardTitle>Downloads</CardTitle></CardHeader>
+              <div className="space-y-2">
+                {downloadableFiles.map((f) => (
+                  <a
+                    key={f.id}
+                    href={f.file_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between p-3 rounded-md border border-border bg-surface2 hover:border-accent/40 transition-colors group"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Download size={13} className="text-muted group-hover:text-accent shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-sm text-text truncate">{f.file_name}</p>
+                        <p className="text-xs text-muted">{f.size_display}</p>
+                      </div>
+                    </div>
+                    <Badge variant="default" size="xs">{f.mime_type?.split('/')[1]?.toUpperCase() ?? 'FILE'}</Badge>
+                  </a>
+                ))}
+              </div>
+            </Card>
+          )}
         </div>
 
+        {/* Sidebar */}
         <div className="space-y-4">
           <Card>
             <CardHeader><CardTitle>Details</CardTitle></CardHeader>
-            <dl className="space-y-2 text-xs">
+            <dl className="space-y-3 text-sm">
               {[
-                ['Access tier', ACCESS_TIERS.find((t) => t.value === entry.access_tier)?.label],
-                ['License', entry.license],
-                ['Version', `v${entry.version}`],
-                ['Quality', <QualityScore score={entry.quality_score} />],
-                ['Downloads', entry.download_count],
-                ['Created by', entry.created_by_name],
-                ['Published at', entry.published_at ? formatDate(entry.published_at) : '—'],
-                ['Last updated', formatDate(entry.last_updated)],
+                ['Type',       dataset.data_type],
+                ['Frequency',  dataset.frequency || '—'],
+                ['Unit',       dataset.unit      || '—'],
+                ['License',    dataset.license],
+                ['Published',  formatDate(dataset.promoted_at || dataset.submitted_at)],
+                ['Version',    `v${dataset.version}`],
+                ['Rows',       (dataset.row_count ?? 0).toLocaleString()],
               ].map(([k, v]) => (
-                <div key={k} className="flex justify-between">
-                  <dt className="text-muted">{k}</dt>
-                  <dd className="text-text font-medium text-right">{v}</dd>
+                <div key={k}>
+                  <dt className="text-xs text-muted">{k}</dt>
+                  <dd className="text-text">{v}</dd>
                 </div>
               ))}
             </dl>
           </Card>
+
+          {/* Coverage */}
+          {(dataset.ref_period_start || dataset.ref_period_end) && (
+            <Card>
+              <CardHeader><CardTitle>Coverage</CardTitle></CardHeader>
+              <div className="text-sm space-y-1">
+                {dataset.ref_period_start && (
+                  <p className="text-muted">From <span className="text-text">{formatDate(dataset.ref_period_start)}</span></p>
+                )}
+                {dataset.ref_period_end && (
+                  <p className="text-muted">To <span className="text-text">{formatDate(dataset.ref_period_end)}</span></p>
+                )}
+              </div>
+            </Card>
+          )}
+
+          {/* Taxonomy */}
+          {(sectors.length > 0 || geos.length > 0) && (
+            <Card>
+              <CardHeader><CardTitle>Classification</CardTitle></CardHeader>
+              <div className="space-y-3">
+                {sectors.length > 0 && (
+                  <div>
+                    <p className="text-xs text-muted mb-1.5">Sectors</p>
+                    <div className="flex flex-wrap gap-1">
+                      {sectors.map((s) => <Badge key={s.id} variant="default" size="xs">{s.name}</Badge>)}
+                    </div>
+                  </div>
+                )}
+                {geos.length > 0 && (
+                  <div>
+                    <p className="text-xs text-muted mb-1.5">Geographies</p>
+                    <div className="flex flex-wrap gap-1">
+                      {geos.map((g) => <Badge key={g.id} variant="info" size="xs">{g.name}</Badge>)}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </Card>
+          )}
         </div>
       </div>
-
-      {/* Edit Sheet */}
-      <Sheet open={editOpen} onClose={() => setEditOpen(false)} title="Edit Catalog Entry" width="max-w-xl">
-        <EditCatalogForm entry={entry} update={update} onSuccess={() => setEditOpen(false)} />
-      </Sheet>
-
-      {/* Publish Modal */}
-      <Modal open={publishOpen} onClose={() => setPublishOpen(false)} title="Publish Catalog Entry">
-        <div className="space-y-4">
-          <Input
-            label="Version (optional)"
-            placeholder="e.g. 1.0"
-            value={publishForm.version}
-            onChange={(e) => setPublishForm((f) => ({ ...f, version: e.target.value }))}
-          />
-          <Textarea
-            label="Version notes"
-            rows={2}
-            value={publishForm.version_notes}
-            onChange={(e) => setPublishForm((f) => ({ ...f, version_notes: e.target.value }))}
-          />
-          <div className="flex gap-3">
-            <Button
-              leftIcon={<Globe size={14} />}
-              loading={publish.isPending}
-              onClick={() => publish.mutate({ id, data: publishForm }, { onSuccess: () => setPublishOpen(false) })}
-            >
-              Publish
-            </Button>
-            <Button variant="ghost" onClick={() => setPublishOpen(false)}>Cancel</Button>
-          </div>
-        </div>
-      </Modal>
     </div>
-  )
-}
-
-function EditCatalogForm({ entry, update, onSuccess }) {
-  const [form, setForm] = useState({
-    title:       entry.title,
-    description: entry.description ?? '',
-    methodology: entry.methodology ?? '',
-    license:     entry.license ?? 'CC BY 4.0',
-    access_tier: entry.access_tier,
-  })
-  const [error, setError] = useState('')
-
-  function set(k, v) { setForm((f) => ({ ...f, [k]: v })) }
-
-  async function handleSubmit(e) {
-    e.preventDefault()
-    setError('')
-    try {
-      await update.mutateAsync({ id: entry.id, data: form })
-      onSuccess?.()
-    } catch { setError('Failed to update.') }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {error && <div className="bg-danger/10 border border-danger/20 rounded-md px-3 py-2 text-xs text-danger">{error}</div>}
-      <Input label="Title" value={form.title} onChange={(e) => set('title', e.target.value)} />
-      <Textarea label="Description" rows={2} value={form.description} onChange={(e) => set('description', e.target.value)} />
-      <Textarea label="Methodology" rows={2} value={form.methodology} onChange={(e) => set('methodology', e.target.value)} />
-      <NativeSelect label="Access tier" options={ACCESS_TIERS} value={form.access_tier} onChange={(e) => set('access_tier', e.target.value)} />
-      <Button type="submit" loading={update.isPending}>Save changes</Button>
-    </form>
   )
 }

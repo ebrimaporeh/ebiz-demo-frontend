@@ -4,7 +4,7 @@ import { Search, UserCheck, UserX } from 'lucide-react'
 import { useUserList, useDeactivateUser, useReactivateUser } from '@/hooks/useUsers'
 import { Table, Thead, Th, Tbody, Tr, Td } from '@/components/ui/Table'
 import Input from '@/components/ui/Input'
-import { NativeSelect } from '@/components/ui/Select'
+import Select from '@/components/ui/Select'
 import Button from '@/components/ui/Button'
 import Badge from '@/components/ui/Badge'
 import Pagination from '@/components/ui/Pagination'
@@ -46,19 +46,21 @@ export default function UserListPage() {
           leftIcon={<Search size={14} />}
           className="w-64"
         />
-        <NativeSelect
+        <Select
           options={ALL_ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
           placeholder="All roles"
           value={role}
-          onChange={(e) => { setRole(e.target.value); setPage(1) }}
-          className="w-36"
+          onChange={(opt) => { setRole(opt?.value ?? ''); setPage(1) }}
+          isClearable
+          wrapperClassName="w-36"
         />
-        <NativeSelect
+        <Select
           options={[{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }]}
           placeholder="All statuses"
           value={isActive}
-          onChange={(e) => { setIsActive(e.target.value); setPage(1) }}
-          className="w-36"
+          onChange={(opt) => { setIsActive(opt?.value ?? ''); setPage(1) }}
+          isClearable
+          wrapperClassName="w-36"
         />
       </div>
 

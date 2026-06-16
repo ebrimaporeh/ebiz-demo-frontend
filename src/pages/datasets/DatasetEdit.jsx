@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { useUpdateDataset } from '@/hooks/useDatasets'
 import { useSectors, useGeographies } from '@/hooks/useTaxonomy'
 import Input, { Textarea } from '@/components/ui/Input'
-import Select from '@/components/ui/Select'
-import { NativeSelect } from '@/components/ui/Select'
+import Select, { SelectSearch, DatePicker } from '@/components/ui/Select'
 import Button from '@/components/ui/Button'
 import { FREQUENCIES } from '@/constants'
 
@@ -59,18 +58,35 @@ export default function DatasetEditForm({ dataset, onSuccess }) {
       <Input label="Source organisation" value={form.source_org} onChange={(e) => set('source_org', e.target.value)} />
       <div className="grid grid-cols-2 gap-4">
         <Input label="Collector" value={form.collector_name} onChange={(e) => set('collector_name', e.target.value)} />
-        <NativeSelect label="Frequency" options={FREQUENCIES} value={form.frequency} onChange={(e) => set('frequency', e.target.value)} />
+        <Select
+          label="Frequency"
+          options={FREQUENCIES}
+          value={form.frequency}
+          onChange={(opt) => set('frequency', opt?.value ?? '')}
+          isClearable
+          placeholder="Select frequency…"
+        />
       </div>
       <div className="grid grid-cols-2 gap-4">
-        <Input label="Ref period start" type="date" value={form.ref_period_start} onChange={(e) => set('ref_period_start', e.target.value)} />
-        <Input label="Ref period end" type="date" value={form.ref_period_end} onChange={(e) => set('ref_period_end', e.target.value)} />
+        <DatePicker
+          label="Ref period start"
+          value={form.ref_period_start}
+          onChange={(v) => set('ref_period_start', v)}
+          isClearable
+        />
+        <DatePicker
+          label="Ref period end"
+          value={form.ref_period_end}
+          onChange={(v) => set('ref_period_end', v)}
+          isClearable
+        />
       </div>
       <Input label="Unit" value={form.unit} onChange={(e) => set('unit', e.target.value)} />
       <Textarea label="Description" rows={2} value={form.description} onChange={(e) => set('description', e.target.value)} />
       <Textarea label="Methodology" rows={2} value={form.methodology} onChange={(e) => set('methodology', e.target.value)} />
       <Textarea label="Notes" rows={1} value={form.notes} onChange={(e) => set('notes', e.target.value)} />
-      <Select label="Sector scope" isMulti options={sectorOptions} value={form.sector_scope} onChange={(v) => set('sector_scope', v)} />
-      <Select label="Geography scope" isMulti options={geoOptions} value={form.geography_scope} onChange={(v) => set('geography_scope', v)} />
+      <SelectSearch label="Sector scope" isMulti options={sectorOptions} value={form.sector_scope} onChange={(v) => set('sector_scope', v)} />
+      <SelectSearch label="Geography scope" isMulti options={geoOptions} value={form.geography_scope} onChange={(v) => set('geography_scope', v)} />
       <div className="flex gap-3 pt-2">
         <Button type="submit" loading={update.isPending}>Save changes</Button>
       </div>
